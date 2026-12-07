@@ -7,7 +7,7 @@ esphome:
   friendly_name: ${friendly_name}
   project:
     name: "Liberdade4.UIMBaxiConnect-GTW08"
-    version: "1.3.1"
+    version: "1.4"
   on_boot:
     priority: -100
     then:
@@ -464,28 +464,6 @@ sensor:
   - platform: uptime
     name: "Uptime"
     icon: mdi:timer-outline
-
-  # Calculated target temperature based on heating curve
-  # Formula: Base + (20 - Outdoor Temp) * Gradient
-  - platform: template
-    name: "Heating Curve Target"
-    id: heating_curve_target
-    icon: mdi:thermometer-check
-    unit_of_measurement: "°C"
-    device_class: temperature
-    state_class: measurement
-    accuracy_decimals: 2
-    update_interval: 15s
-    lambda: |-
-      float base_temp = id(zone1_curve_base).state;
-      float gradient = id(zone1_curve_gradient).state;
-      float out_temp = id(outdoor_temp).state;
-      if (isnan(base_temp) || isnan(gradient) || isnan(out_temp)) {
-        return {};  // Inputs not ready yet (e.g. before first successful read)
-      }
-      // Calculate: Base + (20 - Outdoor) * Gradient
-      float target = base_temp + (20.0 - out_temp) * gradient;
-      return target;
 
 
   # ============================================================================
@@ -968,6 +946,27 @@ sensor:
           uint16_t raw = (uint16_t)x;
           if (raw == 0xFFFF) return {};
           return raw * 0.01f;
+
+  # Zone 1 Room Setpoint (Register 1102 - CM190) - 0.1°C
+  # The room temperature the zone's schedule asks for right now (Comfort or Eco). The heat pump's flow
+  # setpoint (1101) follows the heating curve: base + gradient * (this setpoint - outdoor temperature).
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Zone 1 Room Setpoint"
+    id: zone1_room_setpoint
+    icon: mdi:home-thermometer-outline
+    address: 1102
+    register_type: holding
+    value_type: S_WORD
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+    filters:
+      - lambda: |-
+          int16_t raw = (int16_t)x;
+          if (raw == -32768 || raw == 0x7FFF) return {};  // 0x8000 = unavailable
+          return raw * 0.1f;
 
   # Zone 1 Room Temperature (Register 1104 - CM030) - 0.1°C
   - platform: modbus_controller

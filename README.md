@@ -14,8 +14,10 @@ ESPHome firmware for **M5Stack AtomS3 Lite + Atomic RS485 Base** to integrate **
   - HP Flow & Return Temperatures (heat pump circuit)
   - DHW / CH / Cooling Flow Setpoints
   - System Flow Setpoint (including backups)
-  - Heating Curve Target (calculated: base + gradient * (20 - outdoor temp))
-  - Zone 1 Room Temperature, Flow Temperature, Current Setpoint
+  - Zone 1 Room Temperature, Flow Temperature, Current Setpoint, Room Setpoint
+    (Current Setpoint is the flow temperature the heating curve asks for: base + gradient ×
+    (Room Setpoint − outdoor). Room Setpoint follows the zone's schedule, e.g. Comfort by day and
+    Eco at night. Current Setpoint reads 0 when there is no heat demand.)
 
 - System Control (Selects):
   - Algorithm Type (Both Temp & Power / Power Only / Temperature Only / Monitoring Only)
@@ -330,9 +332,9 @@ runs the serial proxy receives nothing. See
 - Cooling Flow Setpoint (Register 407)
 - DHW Flow Setpoint (Register 408)
 - System Flow Setpoint incl. backups (Register 458)
-- Heating Curve Target (calculated template)
 - Zone 1 Flow Temperature (Register 1100)
 - Zone 1 Current Setpoint (Register 1101)
+- Zone 1 Room Setpoint (Register 1102)
 - Zone 1 Room Temperature (Register 1104)
 
 **Power & Performance:**
