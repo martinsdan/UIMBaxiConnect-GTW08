@@ -23,18 +23,17 @@ ESPHome firmware for **M5Stack AtomS3 Lite + Atomic RS485 Base** to integrate **
   - Algorithm Type (Both Temp & Power / Power Only / Temperature Only / Monitoring Only)
   - Heat Demand (Standby / Heating / Cooling)
   - Zone 1 Operating Mode (Scheduling / Manual / Off)
-  - Force Summer Mode (On/Off)
   - DHW Mode (Eco HP only / Comfort HP+Boiler)
   - Silent Mode (Off / Level 1-5)
   - Backup Type (No Backup / 1-Stage Electric / 2-Stage Electric / Boiler)
   - Cooling Type (Off / Active / Free)
-  - Force Cooling (No/Yes)
-  - CH Heat Demand Enable (On/Off)
-  - DHW Heat Demand Enable (On/Off)
   - Hybrid Mode (No Hybrid / Cost / Primary Energy / CO2)
 
 - System Control (Switches):
-  - Standby Mode (standbys the compressor and disables CH/DHW heat demand, then resumes the prior mode - handy while away or in mild Spring/Autumn weather)
+  - Force Summer Mode
+  - Force Cooling
+  - CH Heat Demand
+  - DHW Heat Demand
   - Modbus Polling (turn off to hand the RS485 bus to the serial proxy for register probing; turns itself back on after 30 min)
 
 - System Control (Numbers):
@@ -89,7 +88,7 @@ ESPHome firmware for **M5Stack AtomS3 Lite + Atomic RS485 Base** to integrate **
 
 The GTW-08 **only accepts Modbus function code 16 (0x10, Write Multiple Registers)** for all writes, regardless of data type. ESPHome defaults to function code 06 (Write Single Register) for single-register writes, which the GTW-08 silently rejects.
 
-**All writable entities** (selects and numbers) have `use_write_multiple: true` set. **Do not remove this** or writes will fail without error.
+**All writable entities** (selects, switches and numbers) have `use_write_multiple: true` set. **Do not remove this** or writes will fail without error.
 
 Reference: GTW-08 Protocol Document (NOT-7854678), Section 5.5 - all data types specify write function code = 16d.
 
@@ -261,11 +260,7 @@ instead of every 30s.
 |--------|----------|---------|
 | Algorithm Type | 258 | Both Temp & Power (0), Power Only (1), Temperature Only (2), Monitoring Only (3) |
 | Heat Demand | 259 | Standby (0), Heating (7), Cooling (8) |
-| Force Summer Mode | 389 | Off (0), On (1) |
-| CH Heat Demand | 500 | Off (0), On (1) |
-| DHW Heat Demand | 501 | Off (0), On (1) |
 | Cooling Type | 502 | Off (0), Active Cooling (1), Free Cooling (2) |
-| Force Cooling | 503 | No (0), Yes (1) |
 
 **Zone Configuration:**
 | Select | Register | Options |
@@ -278,25 +273,16 @@ instead of every 30s.
 
 ### Switches (Read-Write)
 
-| Switch | What it does |
-|--------|--------------|
-| Standby Mode | **On:** sets Heat Demand (259) to Standby and CH/DHW Heat Demand (500/501) to Off. **Off:** restores Heat Demand to whatever mode (Heating/Cooling) was active before Standby Mode was turned on, and re-enables CH/DHW Heat Demand. |
+Every on/off register is a switch; selects are only for registers with three or more options. The state is read
+from the register, and nothing is written on boot.
 
-Standby Mode is a composite control built entirely on the selects above -
-it doesn't touch any register the selects don't already cover, and its
-on/off state is read back from Heat Demand rather than stored separately,
-so it stays truthful even if you change modes from the physical
-thermostat. It is **not** a full power-off (the GTW-08 has no such
-register) - Zone 1 Operating Mode is deliberately left alone so the
-appliance's own frost protection can still react while it's on. Useful
-whenever you don't need heating or cooling - away from home, or in mild
-Spring/Autumn weather - not just for vacations.
-Automations can drive it with `switch.turn_on`/`switch.turn_off` on
-`switch.standby_mode`.
-
-| Switch | What it does |
-|--------|--------------|
-| Modbus Polling | **Off:** stops both `modbus_controller`s polling, waits 3 s for any request in flight, then stops the `modbus` component's loop, so the RS485 bus is free for the `serial_proxy`. **On:** the reverse. Turns itself back on after 30 min and is always on after a reboot. Sensors keep their last value while it's off. |
+| Switch | Register | What it does |
+|--------|----------|--------------|
+| Force Summer Mode | 389 | **On:** no space heating whatever the outdoor temperature (DHW still works). |
+| Force Cooling | 503 | **On:** forces cooling mode. |
+| CH Heat Demand | 500 | **Off:** the heat pump ignores space-heating demand; frost protection stays on. |
+| DHW Heat Demand | 501 | **Off:** the heat pump ignores hot-water demand. |
+| Modbus Polling | - | **Off:** stops both `modbus_controller`s polling, waits 3 s for any request in flight, then stops the `modbus` component's loop, so the RS485 bus is free for the `serial_proxy`. **On:** the reverse. Turns itself back on after 30 min and is always on after a reboot. Sensors keep their last value while it's off. |
 
 The `modbus` component reads every byte that arrives on the UART, so while it
 runs the serial proxy receives nothing. See
