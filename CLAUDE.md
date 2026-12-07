@@ -13,7 +13,7 @@ This repo has no build scripts, tests, or linters of its own — it's consumed b
 - Validate config: `esphome config baxi-heat-pump-atom.yaml`
 - Compile: `esphome compile baxi-heat-pump-atom.yaml`
 - Compile + flash over USB: `esphome run baxi-heat-pump-atom.yaml`
-- Requires a `secrets.yaml` (gitignored) alongside the YAML with `wifi_ssid`, `wifi_password`, `fallback_ap_password`, `api_key`, `ota_password`.
+- Requires a `secrets.yaml` (gitignored) alongside the YAML with `wifi_ssid`, `wifi_password`, `fallback_ap_password`, `api_key` (OTA uploads are encrypted with the api key; there is no OTA password, ESPHome 2026.11+).
 - In practice this config is normally deployed through Home Assistant's ESPHome add-on (paste YAML into a new device), not the local CLI — but the CLI commands above are the way to validate syntax/lambdas before proposing changes.
 
 There's no automated test suite; changes are verified by reading ESPHome logs after flashing/OTA and checking values in Home Assistant.

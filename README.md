@@ -1,6 +1,6 @@
 # Baxi Heat Pump Modbus Integration (GTW-08)
 
-[![ESPHome](https://img.shields.io/badge/ESPHome-2025.11.5-blue.svg)](https://esphome.io)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.11%2B-blue.svg)](https://esphome.io)
 [![License](https://img.shields.io/github/license/martinsdan/UIMBaxiConnect-GTW08)](LICENSE)
 [![ESP32-S3](https://img.shields.io/badge/ESP32-S3-orange)](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/)
 
@@ -163,7 +163,6 @@ wifi_ssid: "YourWiFiNetworkName"
 wifi_password: "YourWiFiPassword"
 fallback_ap_password: "fallback_password_123"
 api_key: "your-esphome-api-key"
-ota_password: "your-ota-password"
 ```
 
 ### Step 4: Flash
@@ -181,6 +180,14 @@ After first boot:
 - Status LED should show appropriate color based on heat pump state
 
 ## Configuration Details
+
+### OTA
+
+Firmware uploads must be encrypted with the API key (`ota:` → `encryption:`,
+ESPHome 2026.11 or newer); plaintext uploads are refused, and there is no OTA
+password. The ESPHome Device Builder and the `esphome` CLI 2026.11+ upload
+this way. On an older ESPHome, replace `encryption:` with
+`password: !secret ota_password`.
 
 ### Board & Framework
 ```yaml
