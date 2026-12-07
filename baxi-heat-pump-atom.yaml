@@ -1536,20 +1536,6 @@ select:
       "Manual (fixed setpoint)": 1
       "Off": 2
 
-  # Force Summer Mode (Register 389 - AP089) - ENUM8
-  - platform: modbus_controller
-    modbus_controller_id: gtw08_controller
-    name: "Force Summer Mode"
-    id: force_summer_mode
-    icon: mdi:weather-sunny
-    address: 389
-    value_type: U_WORD
-    use_write_multiple: true
-    entity_category: config
-    optionsmap:
-      "Off": 0
-      "On": 1
-
   # DHW Eco/Comfort Mode (Register 479 - DP051) - ENUM8
   - platform: modbus_controller
     modbus_controller_id: gtw08_controller
@@ -1613,48 +1599,6 @@ select:
       "Active Cooling": 1
       "Free Cooling": 2
 
-  # Force Cooling Mode (Register 503 - AP015) - ENUM8
-  - platform: modbus_controller
-    modbus_controller_id: gtw08_controller
-    name: "Force Cooling"
-    id: force_cooling
-    icon: mdi:snowflake-variant
-    address: 503
-    value_type: U_WORD
-    use_write_multiple: true
-    entity_category: config
-    optionsmap:
-      "No": 0
-      "Yes": 1
-
-  # CH Heat Demand Processing (Register 500 - AP016) - ENUM8
-  - platform: modbus_controller
-    modbus_controller_id: gtw08_controller
-    name: "CH Heat Demand"
-    id: ch_heat_demand
-    icon: mdi:radiator
-    address: 500
-    value_type: U_WORD
-    use_write_multiple: true
-    entity_category: config
-    optionsmap:
-      "Off": 0
-      "On": 1
-
-  # DHW Heat Demand Processing (Register 501 - AP017) - ENUM8
-  - platform: modbus_controller
-    modbus_controller_id: gtw08_controller
-    name: "DHW Heat Demand"
-    id: dhw_heat_demand
-    icon: mdi:water-boiler
-    address: 501
-    value_type: U_WORD
-    use_write_multiple: true
-    entity_category: config
-    optionsmap:
-      "Off": 0
-      "On": 1
-
   # Hybrid Mode (Register 464 - HP061) - ENUM8
   - platform: modbus_controller
     modbus_controller_id: gtw08_controller
@@ -1672,10 +1616,67 @@ select:
       "Hybrid CO2": 3
 
 # ============================================================================
-# SWITCHES - Composite controls built on top of the selects above
+# SWITCHES - On/off registers (a select is only for 3+ options), then
+# composite controls
 # ============================================================================
 
 switch:
+  # Force Summer Mode (Register 389 - AP089) - ENUM8, 0 = off, 1 = on
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Force Summer Mode"
+    id: force_summer_mode
+    icon: mdi:weather-sunny
+    register_type: holding
+    address: 389
+    bitmask: 1
+    use_write_multiple: true
+    entity_category: config
+    # Never write on boot: the state is read from the register.
+    restore_mode: DISABLED
+
+  # Force Cooling Mode (Register 503 - AP015) - ENUM8, 0 = off, 1 = on
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Force Cooling"
+    id: force_cooling
+    icon: mdi:snowflake-variant
+    register_type: holding
+    address: 503
+    bitmask: 1
+    use_write_multiple: true
+    entity_category: config
+    # Never write on boot: the state is read from the register.
+    restore_mode: DISABLED
+
+  # CH Heat Demand Processing (Register 500 - AP016) - ENUM8, 0 = off, 1 = on
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "CH Heat Demand"
+    id: ch_heat_demand
+    icon: mdi:radiator
+    register_type: holding
+    address: 500
+    bitmask: 1
+    use_write_multiple: true
+    entity_category: config
+    # Never write on boot: the state is read from the register.
+    restore_mode: DISABLED
+
+  # DHW Heat Demand Processing (Register 501 - AP017) - ENUM8, 0 = off, 1 = on
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "DHW Heat Demand"
+    id: dhw_heat_demand
+    icon: mdi:water-boiler
+    register_type: holding
+    address: 501
+    bitmask: 1
+    use_write_multiple: true
+    entity_category: config
+    # Never write on boot: the state is read from the register.
+    restore_mode: DISABLED
+
   # Modbus Polling: turn off to hand the RS485 bus to the serial proxy
   # (e.g. to scan GTW-08 registers from a client without reflashing).
   # Off: stop both controllers' polling, let any in-flight request finish,
