@@ -33,6 +33,7 @@ ESPHome firmware for **M5Stack AtomS3 Lite + Atomic RS485 Base** to integrate **
 
 - System Control (Switches):
   - Standby Mode (standbys the compressor and disables CH/DHW heat demand, then resumes the prior mode - handy while away or in mild Spring/Autumn weather)
+  - Modbus Polling (turn off to hand the RS485 bus to the serial proxy for register probing; turns itself back on after 30 min)
 
 - System Control (Numbers):
   - Zone 1 Heating Curve Base & Gradient (adjustable)
@@ -60,7 +61,9 @@ ESPHome firmware for **M5Stack AtomS3 Lite + Atomic RS485 Base** to integrate **
   - Sub Status (100+ detailed operation states)
   - Zone 1 Status: Heat Demand, Activity, Running Mode, Functioning Mode, Pump Status
   - Error Detection & Board Diagnostics
-  - Energy Counters (Central Heating, DHW, Cooling, Total)
+  - Energy Counters, consumed (Central Heating, DHW, Cooling, Total)
+  - Thermal Energy delivered (Central Heating, DHW, Cooling, Total) - with the consumed counters this gives the real COP over any period
+  - Generator starts, operating hours and hours on mains power
   - Seasonal Mode
 
 - Status LED feedback with AtomS3 RGB LED:
@@ -282,6 +285,14 @@ Spring/Autumn weather - not just for vacations.
 Automations can drive it with `switch.turn_on`/`switch.turn_off` on
 `switch.standby_mode`.
 
+| Switch | What it does |
+|--------|--------------|
+| Modbus Polling | **Off:** stops both `modbus_controller`s polling, waits 3 s for any request in flight, then stops the `modbus` component's loop, so the RS485 bus is free for the `serial_proxy`. **On:** the reverse. Turns itself back on after 30 min and is always on after a reboot. Sensors keep their last value while it's off. |
+
+The `modbus` component reads every byte that arrives on the UART, so while it
+runs the serial proxy receives nothing. See
+[Probing registers](#probing-registers-with-the-serial-proxy).
+
 ### Number Controls (Read-Write)
 
 | Control | Register | Range | Resolution |
@@ -330,11 +341,26 @@ Automations can drive it with `switch.turn_on`/`switch.turn_off` on
 - COP - Instantaneous (Register 9230, 0.001 resolution)
 - COP - Threshold (Register 463, 0.001 resolution)
 
-**Energy Monitoring (kWh):**
+**Energy Monitoring, consumed (kWh):**
 - Energy - Central Heating (Register 433)
 - Energy - Domestic Hot Water (Register 435)
 - Energy - Cooling (Register 437)
 - Energy - Total (Register 439)
+
+**Thermal Energy, delivered (kWh):**
+- Thermal Energy - Total (Register 443)
+- Thermal Energy - Central Heating (Register 445)
+- Thermal Energy - Domestic Hot Water (Register 447)
+- Thermal Energy - Cooling (Register 449)
+
+COP over a period = thermal delivered / energy consumed (e.g. daily, with
+two `utility_meter` helpers in Home Assistant). Both have 1 kWh resolution, so
+use periods of a day or longer.
+
+**Counters (diagnostic):**
+- Generator Starts (Register 419)
+- Generator Operating Hours (Register 421)
+- Hours on Mains Power (Register 431)
 
 **Status & Diagnostics:**
 - System Status (Register 411, decoded text)
@@ -370,7 +396,29 @@ Some sensors may show **"unavailable"** depending on your specific heat pump mod
 - COP - Instantaneous - Most models return a sentinel value indicating this is not supported
 - Registers marked "Present from version 1.02/1.03" - Require GTW-08 firmware >= that version
 
+Example: on a monobloc without DHW, backup or room sensor, these return the "not supported" value: 277, 406, 409 (0xFF), 413,
+453, 460, 463 (0), 665, 666, 1100 and 1104 (0x8000), 9230, 9231. Disable those
+entities in Home Assistant if your system reports the same.
+
 **Note:** The GTW-08 gateway returns sentinel values (0xFFFF / 0xFFFFFFFF) for registers that are not available or supported on your specific system. The integration properly handles these and shows "unavailable" instead of incorrect or "raw" sentinel values.
+
+## Probing Registers with the Serial Proxy
+
+The firmware exposes the RS485 bus through ESPHome's
+[`serial_proxy`](https://esphome.io/components/serial_proxy/) (experimental),
+so registers can be tested from a computer without reflashing:
+
+1. Turn **Modbus Polling** off in Home Assistant.
+2. Connect a Native API client (e.g. Python
+   [`aioesphomeapi`](https://github.com/esphome/aioesphomeapi) with the
+   device's API encryption key), subscribe to serial proxy instance 0 and
+   send Modbus RTU frames: function 03 (read holding registers) to address
+   `0x64`. Leave the UART settings as they are (9600 8N1).
+3. Turn **Modbus Polling** back on (or wait 30 min).
+
+Only send reads (FC03) unless you know what a write does. Unsupported
+registers answer with exception 2 (Illegal data address) or with a sentinel
+(0xFFFF, 0xFF, 0x8000 for INT16).
 
 ## Register Map Reference
 
@@ -570,6 +618,8 @@ ESPHome groups nearby registers into bulk reads. When reads span across GTW-08 s
 - [x] Zone 1 monitoring (room temp, activity, pump status)
 - [x] HP defrost detection
 - [x] COP threshold
+- [x] Thermal energy counters (real COP)
+- [x] Serial proxy register probing (Modbus Polling switch)
 - [ ] Multi-zone support (Zone 2-12 via register offset)
 - [ ] Cascade support
 - [ ] Buffer tank registers

@@ -7,7 +7,7 @@ esphome:
   friendly_name: ${friendly_name}
   project:
     name: "Liberdade4.UIMBaxiConnect-GTW08"
-    version: "1.2"
+    version: "1.3"
   on_boot:
     priority: -100
     then:
@@ -561,6 +561,151 @@ sensor:
     filters:
       - lambda: |-
           if (x > 4000000000.0) return {}; 
+          return x;
+
+  # ============================================================================
+  # THERMAL ENERGY - Heat delivered in kWh (Registers 443-449)
+  # With the consumed (electrical) counters above these give the real COP:
+  # thermal / electrical over any period.
+  # ============================================================================
+
+  # Total thermal energy delivered (Register 443)
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Thermal Energy - Total"
+    id: thermal_energy_total
+    icon: mdi:fire-circle
+    address: 443
+    register_type: holding
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+    filters:
+      # 0xFFFFFFFF = not supported by this appliance
+      - lambda: |-
+          if (x > 4000000000.0) return {};
+          return x;
+
+  # Thermal energy delivered for central heating (Register 445 - AC008)
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Thermal Energy - Central Heating"
+    id: thermal_energy_ch
+    icon: mdi:fire
+    address: 445
+    register_type: holding
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+    filters:
+      # 0xFFFFFFFF = not supported by this appliance
+      - lambda: |-
+          if (x > 4000000000.0) return {};
+          return x;
+
+  # Thermal energy delivered for domestic hot water (Register 447 - AC009)
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Thermal Energy - Domestic Hot Water"
+    id: thermal_energy_dhw
+    icon: mdi:faucet
+    address: 447
+    register_type: holding
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+    filters:
+      # 0xFFFFFFFF = not supported by this appliance
+      - lambda: |-
+          if (x > 4000000000.0) return {};
+          return x;
+
+  # Thermal energy delivered for cooling (Register 449 - AC010)
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Thermal Energy - Cooling"
+    id: thermal_energy_cooling
+    icon: mdi:snowflake
+    address: 449
+    register_type: holding
+    value_type: U_DWORD
+    unit_of_measurement: "kWh"
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 0
+    filters:
+      # 0xFFFFFFFF = not supported by this appliance
+      - lambda: |-
+          if (x > 4000000000.0) return {};
+          return x;
+
+  # ============================================================================
+  # COUNTERS - Starts and operating hours (Registers 419-431)
+  # ============================================================================
+
+  # Heat generator starts for CH and DHW (Register 419 - PC002)
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Generator Starts"
+    id: generator_starts
+    icon: mdi:counter
+    address: 419
+    register_type: holding
+    value_type: U_DWORD
+    unit_of_measurement: "starts"
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters:
+      # 0xFFFFFFFF = not supported by this appliance
+      - lambda: |-
+          if (x > 4000000000.0) return {};
+          return x;
+
+  # Hours producing energy for CH and DHW (Register 421 - PC003)
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Generator Operating Hours"
+    id: generator_hours
+    icon: mdi:timer-outline
+    address: 421
+    register_type: holding
+    value_type: U_DWORD
+    unit_of_measurement: "h"
+    device_class: duration
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters:
+      # 0xFFFFFFFF = not supported by this appliance
+      - lambda: |-
+          if (x > 4000000000.0) return {};
+          return x;
+
+  # Hours on mains power (Register 431 - AC001)
+  - platform: modbus_controller
+    modbus_controller_id: gtw08_controller
+    name: "Hours on Mains Power"
+    id: mains_hours
+    icon: mdi:power-plug-outline
+    address: 431
+    register_type: holding
+    value_type: U_DWORD
+    unit_of_measurement: "h"
+    device_class: duration
+    state_class: total_increasing
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    filters:
+      # 0xFFFFFFFF = not supported by this appliance
+      - lambda: |-
+          if (x > 4000000000.0) return {};
           return x;
 
   # Actual power output (Register 460 - AM047, 0.01 kW resolution) - FIXED SENTINEL HANDLING
@@ -1591,6 +1736,42 @@ switch:
       - select.set:
           id: dhw_heat_demand
           option: "On"
+
+  # Modbus Polling: turn off to hand the RS485 bus to the serial proxy
+  # (e.g. to scan GTW-08 registers from a client without reflashing).
+  # Off: stop both controllers' polling, let any in-flight request finish,
+  # then stop the modbus component's loop, which otherwise reads every byte
+  # on the UART before serial_proxy sees it. On: the reverse.
+  # Sensors keep their last value while it's off. It turns itself back on
+  # after 30 min, and is always on after a reboot.
+  - platform: template
+    name: "Modbus Polling"
+    id: modbus_polling
+    icon: mdi:swap-horizontal
+    entity_category: config
+    optimistic: true
+    restore_mode: ALWAYS_ON
+    turn_off_action:
+      - lambda: |-
+          id(gtw08_controller).stop_poller();
+          id(gtw08_controller_diag).stop_poller();
+      - delay: 3s
+      - lambda: 'id(modbus1).disable_loop();'
+      - script.execute: modbus_polling_auto_resume
+    turn_on_action:
+      - script.stop: modbus_polling_auto_resume
+      - lambda: |-
+          id(modbus1).enable_loop();
+          id(gtw08_controller).start_poller();
+          id(gtw08_controller_diag).start_poller();
+
+script:
+  # Safety net for the Modbus Polling switch: resume polling after 30 min.
+  - id: modbus_polling_auto_resume
+    mode: restart
+    then:
+      - delay: 30min
+      - switch.turn_on: modbus_polling
 
 # ============================================================================
 # NUMBER CONTROLS - Read-write numeric values
